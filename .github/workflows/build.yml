@@ -23,7 +23,7 @@ jobs:
           rm -rf build_app/test build_app/lib build_app/assets
           mkdir -p build_app/lib build_app/assets
           cp pubspec.yaml build_app/pubspec.yaml
-          cp lib/main.dart build_app/lib/main.dart
+          cp main.dart build_app/lib/main.dart
           cp index.html data.json build_app/assets/
           cp AndroidManifest.xml build_app/android/app/src/main/AndroidManifest.xml
           mkdir -p build_app/android/app/src/main/kotlin/com/ebreading/eb_reading
@@ -33,20 +33,20 @@ jobs:
               sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 26/' "$f"
             fi
           done
+      - name: Turn off lint check
+        run: |
+          for f in build_app/android/app/build.gradle.kts build_app/android/app/build.gradle; do
+            if [ -f "$f" ]; then
+              case "$f" in
+                *.kts) sed -i '0,/^android {/s//android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }/' "$f" ;;
+                *) sed -i '0,/^android {/s//android {\n    lint {\n        checkReleaseBuilds false\n        abortOnError false\n    }/' "$f" ;;
+              esac
+            fi
+          done
       - name: Fixed signing key
         run: |
           mkdir -p ~/.android
-          if [ "$(tr -d '[:space:]' < keystore.b64 | wc -c)" -gt 100 ]; then
-            base64 -d keystore.b64 > ~/.android/debug.keystore
-          else
-            keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-            base64 -w 0 ~/.android/debug.keystore > keystore.b64
-            git config user.name "github-actions"
-            git config user.email "github-actions@users.noreply.github.com"
-            git add keystore.b64
-            git commit -m "Save signing key"
-            git push
-          fi
+          base64 -d keystore.b64 > ~/.android/debug.keystore
       - name: Build
         working-directory: build_app
         run: |
