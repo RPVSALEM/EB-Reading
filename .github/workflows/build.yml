@@ -10,6 +10,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Find our files (any folder) and check versions
+        run: |
+          mkdir -p src_flat
+          for n in pubspec.yaml main.dart index.html data.json AndroidManifest.xml MainActivity.kt keystore.b64; do
+            p=$(find . -name "$n" -not -path "./.git/*" -not -path "./src_flat/*" | head -1)
+            if [ -z "$p" ]; then echo "FILE MISSING: $n"; exit 1; fi
+            echo "$n -> $p"
+            cp "$p" "src_flat/$n"
+          done
+          bad=0
+          grep -q drivePick src_flat/MainActivity.kt || { echo "OLD VERSION: MainActivity.kt"; bad=1; }
+          grep -q parseText src_flat/index.html || { echo "OLD VERSION: index.html"; bad=1; }
+          grep -q "text/plain" src_flat/AndroidManifest.xml || { echo "OLD VERSION: AndroidManifest.xml"; bad=1; }
+          grep -q "class Drive" src_flat/main.dart && { echo "OLD VERSION: main.dart"; bad=1; }
+          if [ "$bad" = 1 ]; then exit 1; fi
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -22,12 +37,12 @@ jobs:
           flutter create --org com.ebreading --project-name eb_reading --platforms android build_app
           rm -rf build_app/test build_app/lib build_app/assets
           mkdir -p build_app/lib build_app/assets
-          cp pubspec.yaml build_app/pubspec.yaml
-          cp main.dart build_app/lib/main.dart
-          cp index.html data.json build_app/assets/
-          cp AndroidManifest.xml build_app/android/app/src/main/AndroidManifest.xml
+          cp src_flat/pubspec.yaml build_app/pubspec.yaml
+          cp src_flat/main.dart build_app/lib/main.dart
+          cp src_flat/index.html src_flat/data.json build_app/assets/
+          cp src_flat/AndroidManifest.xml build_app/android/app/src/main/AndroidManifest.xml
           mkdir -p build_app/android/app/src/main/kotlin/com/ebreading/eb_reading
-          cp MainActivity.kt build_app/android/app/src/main/kotlin/com/ebreading/eb_reading/MainActivity.kt
+          cp src_flat/MainActivity.kt build_app/android/app/src/main/kotlin/com/ebreading/eb_reading/MainActivity.kt
           for f in build_app/android/app/build.gradle build_app/android/app/build.gradle.kts; do
             if [ -f "$f" ]; then
               sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 26/; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 26/' "$f"
@@ -46,7 +61,7 @@ jobs:
       - name: Fixed signing key
         run: |
           mkdir -p ~/.android
-          base64 -d keystore.b64 > ~/.android/debug.keystore
+          base64 -d src_flat/keystore.b64 > ~/.android/debug.keystore
       - name: Build
         working-directory: build_app
         run: |
