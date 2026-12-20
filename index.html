@@ -1,0 +1,256 @@
+<title>EB Reading 2026</title>
+<meta name="claude:search" content="Daily electricity meter reading log for 2026 with a main meter (kWh, kVAh, MD) and five sub-meters C1 to C5. Enter the final readings in white cells; green cells such as difference, consumption, up to date and power factor calculate by themselves. Tamil interface, similar to an EB bill spreadsheet.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+Tamil:wght@400;500;600&display=swap">
+<style>
+/* Layout: sticky top bar with 3 tabs; entry form as cards, month grid as a spreadsheet-like table. White = you type, green = calculated. */
+:root{
+  --bg:#eef1ee; --surface:#ffffff; --fg:#17211b; --muted:#5b6a61; --line:#cfd8d1;
+  --input:#ffffff; --input-line:#aab6ad; --calc:#cfe6bd; --calc-fg:#1d3a12; --calc-head:#b9d79f;
+  --accent:#1f6f43; --accent-fg:#ffffff; --warn:#b4441f; --head:#e2e8e3;
+  --font:'Noto Sans Tamil','Inter',system-ui,sans-serif; --num:'Inter','Noto Sans Tamil',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101512; --surface:#171e19; --fg:#e6ede8; --muted:#97a89d; --line:#2b372f;
+  --input:#222c25; --input-line:#4a5a4f; --calc:#27432a; --calc-fg:#d3efc4; --calc-head:#315a36;
+  --accent:#58b883; --accent-fg:#08210f; --warn:#f08a5d; --head:#1f2922; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101512; --surface:#171e19; --fg:#e6ede8; --muted:#97a89d; --line:#2b372f;
+  --input:#222c25; --input-line:#4a5a4f; --calc:#27432a; --calc-fg:#d3efc4; --calc-head:#315a36;
+  --accent:#58b883; --accent-fg:#08210f; --warn:#f08a5d; --head:#1f2922; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.45;
+  padding-block:0 3rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:1100px;margin:0 auto}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding:12px 0 8px;border-bottom:1px solid var(--line)}
+h1{font-size:1.15rem;margin:0 0 8px;font-weight:600;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+h1 small{font-size:.75rem;color:var(--muted);font-weight:400}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{font:inherit;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:7px 14px;border-radius:6px;cursor:pointer}
+nav button[aria-selected="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin:12px 0;font-size:.85rem;color:var(--muted)}
+.sw{display:inline-block;width:14px;height:14px;border:1px solid var(--input-line);vertical-align:-2px;margin-right:5px;border-radius:2px}
+.sw.g{background:var(--calc);border-color:var(--calc-head)} .sw.w{background:var(--input)}
+section[hidden]{display:none}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:12px 0}
+label{display:flex;flex-direction:column;gap:3px;font-size:.8rem;color:var(--muted);min-width:0}
+input[type=date],input[type=number],input[type=text],select{font:inherit;font-family:var(--num);color:var(--fg);background:var(--input);border:1px solid var(--input-line);border-radius:5px;padding:8px 9px;min-width:0;width:100%}
+.btn{font:inherit;border:0;background:var(--accent);color:var(--accent-fg);padding:9px 18px;border-radius:6px;cursor:pointer;font-weight:600}
+.btn.sec{background:transparent;color:var(--fg);border:1px solid var(--input-line);font-weight:400}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px;margin:12px 0}
+.card h2{font-size:.95rem;margin:0 0 10px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.calc{background:var(--calc);color:var(--calc-fg);border-radius:5px;padding:7px 9px;font-family:var(--num);font-variant-numeric:tabular-nums;min-height:38px}
+.calc small{display:block;font-size:.7rem;opacity:.8;font-family:var(--font)}
+.calc b{font-weight:600}
+.msg{font-size:.85rem;color:var(--muted);min-height:1.3em}
+.msg.err{color:var(--warn)}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface);max-height:75vh}
+table{border-collapse:separate;border-spacing:0;font-family:var(--num);font-size:.82rem;font-variant-numeric:tabular-nums}
+th,td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0;white-space:nowrap;text-align:right}
+th{position:sticky;top:0;background:var(--head);z-index:2;padding:6px 8px;font-weight:600;font-family:var(--font)}
+th.g,td.g{background:var(--calc);color:var(--calc-fg)} th.g{background:var(--calc-head)}
+td.g{padding:6px 8px;min-width:76px}
+td.in{background:var(--input)} td.in input{width:100px;border:0;background:transparent;color:var(--fg);font:inherit;padding:6px 8px;text-align:right}
+td.in input:focus{background:var(--surface);outline:2px solid var(--accent);outline-offset:-2px}
+td.d,th.d{position:sticky;left:0;z-index:3;text-align:left;padding:6px 8px;background:var(--head);font-weight:600}
+th.d{z-index:4}
+tr.empty td.d{color:var(--muted);font-weight:400}
+th.grp{text-align:center;top:0}
+th.sub{top:30px}
+.tot td{font-weight:600}
+td.neg{color:var(--warn);font-weight:700}
+.grid.w{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+#alert{background:#c62828;color:#fff;font-weight:700;font-size:1.25rem;line-height:1.3;padding:10px 14px;border-radius:6px;margin:0 0 8px}
+#mdbig{background:#c62828;color:#fff;font-weight:800;font-size:2.1rem;line-height:1.2;padding:18px 16px;border-radius:8px;margin:12px 0;border:4px solid #7f0000}
+#mdbig small{display:block;font-size:1.1rem;font-weight:600;margin-top:6px}
+td.g.over,.calc.over{background:#c62828;color:#fff;font-weight:800;font-size:1.05rem}
+#bbig{background:var(--head);border:2px solid var(--accent);border-radius:8px;padding:14px 16px;margin:12px 0;font-size:1.05rem}
+#bbig b{display:block;font-family:var(--num);font-size:2.2rem;font-variant-numeric:tabular-nums;color:var(--accent)}
+.sum tr.hd td{background:var(--head);font-weight:600;text-align:left}
+.sum td.num{font-variant-numeric:tabular-nums}
+.sum tr.big td{font-weight:700;font-size:1.05rem}
+#banner{font-size:.85rem;color:var(--muted);margin:0 0 8px}#banner b{color:var(--fg)}
+.sum td,.sum th{padding:6px 10px}
+.sum td.l{text-align:left;font-family:var(--font)}
+.note{font-size:.8rem;color:var(--muted);margin-top:8px}
+.badge{font-size:.7rem;padding:2px 7px;border-radius:10px;background:var(--head);color:var(--muted);font-weight:400}
+</style>
+<div class="wrap">
+<header>
+  <h1>EB Reading 2026 <small id="status">ஏற்றுகிறது…</small></h1>
+  <div id="banner"></div>
+  <div id="alert" role="alert" hidden></div>
+  <nav role="tablist">
+    <button role="tab" data-tab="prof" aria-selected="false">நிறுவன விவரம்</button>
+    <button role="tab" data-tab="entry" aria-selected="true">தினசரி உள்ளீடு</button>
+    <button role="tab" data-tab="month" aria-selected="false">மாத அட்டவணை</button>
+    <button role="tab" data-tab="sum" aria-selected="false">மாதச் சுருக்கம்</button>
+    <button role="tab" data-tab="bill" aria-selected="false">பில் கணக்கு</button>
+    <button role="tab" data-tab="set" id="navset" aria-selected="false" hidden>அமைப்புகள்</button>
+  </nav>
+</header>
+<div class="legend"><span><i class="sw w"></i>வெள்ளை = நீங்கள் உள்ளிடுவது</span><span><i class="sw g"></i>பச்சை = தானாகக் கணக்காவது (ஃபார்முலா)</span></div>
+
+<section id="prof" hidden>
+  <div class="card"><h2>நிறுவனம் <span class="badge">Company</span></h2>
+    <div class="grid w">
+      <label>நிறுவனத்தின் பெயர்<input type="text" id="p_name" placeholder="எ.கா. ABC Industries Pvt Ltd"></label>
+      <label>EB சேவை இணைப்பு எண் (Service No.)<input type="text" id="p_cno"></label>
+      <label>Tariff<input type="text" id="p_tariff" placeholder="எ.கா. HT IA"></label>
+      <label>தொழிற்சாலை முகவரி<input type="text" id="p_addr"></label>
+      <label>நிர்வாக அலுவலக முகவரி<input type="text" id="p_addr2"></label>
+      <label>இமெயில்<input type="text" id="p_email" inputmode="email"></label>
+      <label>Supply Voltage<input type="text" id="p_volt" placeholder="எ.கா. 11 KV"></label>
+      <label>Meter Make<input type="text" id="p_meter"></label>
+      <label>EB Circle<input type="text" id="p_circle"></label>
+      <label>GSTIN<input type="text" id="p_gstin"></label>
+      <label>மொபைல் எண்<input type="text" id="p_mobile" inputmode="tel"></label>
+    </div></div>
+  <div class="card"><h2>அனுமதிக்கப்பட்ட அளவு <span class="badge">Sanction</span></h2>
+    <div class="grid w">
+      <label>Sanctioned Demand (kVA)<input type="number" step="any" inputmode="decimal" id="p_sd"></label>
+      <label>Sanctioned MD (kVA)<input type="number" step="any" inputmode="decimal" id="p_sm"></label>
+      <label>Multiplier (CT×PT) – தற்போது 2000<input type="number" step="any" inputmode="decimal" id="p_mult"></label>
+    </div>
+    <p class="note">MD × Multiplier மதிப்பு Sanctioned MD-ஐ மீறினால் மாத அட்டவணை, சுருக்கம், உள்ளீடு திரைகளில் சிவப்பில் காட்டும்.</p></div>
+  <div class="card"><h2>ஆண்டு தொடக்க ரீடிங் <span class="badge">1 ஜனவரி Initial</span></h2>
+    <div class="grid">
+      <label>kWh<input type="number" step="any" inputmode="decimal" id="p_o_c"></label>
+      <label>kVAh<input type="number" step="any" inputmode="decimal" id="p_o_h"></label>
+      <label>C1<input type="number" step="any" inputmode="decimal" id="p_o_s0"></label>
+      <label>C2<input type="number" step="any" inputmode="decimal" id="p_o_s1"></label>
+      <label>C3<input type="number" step="any" inputmode="decimal" id="p_o_s2"></label>
+      <label>C4<input type="number" step="any" inputmode="decimal" id="p_o_s3"></label>
+      <label>C5<input type="number" step="any" inputmode="decimal" id="p_o_s4"></label>
+    </div>
+    <p class="note">இது ஜனவரி 1-இன் Initial ரீடிங் (எக்ஸலில் B3, G3, O3–S3). ஆண்டின் முதல் நாள் கணக்கு இதிலிருந்து தொடங்கும்.</p></div>
+  <div class="card"><h2>கட்டண விகிதங்கள் <span class="badge">பில்லிலிருந்து</span></h2>
+    <div class="grid w">
+      <label>Industrial ₹/unit<input type="number" step="any" id="q_ind"></label>
+      <label>Peak கூடுதல் ₹/unit<input type="number" step="any" id="q_peak"></label>
+      <label>Night rebate ₹/unit<input type="number" step="any" id="q_night"></label>
+      <label>Demand ₹/kVA<input type="number" step="any" id="q_dem"></label>
+      <label>Demand குறைந்தபட்சம் (% of sanction)<input type="number" step="any" id="q_min"></label>
+      <label>Electricity Tax %<input type="number" step="any" id="q_tax"></label>
+      <label>Meter Rent ₹<input type="number" step="any" id="q_rent"></label>
+      <label>Self Generation Tax ₹/solar unit<input type="number" step="any" id="q_sgt"></label>
+      <label>Sanction மீறல் Levy ₹/kVA (தெரிந்தால்)<input type="number" step="any" id="q_levy"></label>
+      <label>Peak Slot எண்கள்<input type="text" id="q_ps" placeholder="1,2"></label>
+      <label>Night Slot எண்<input type="text" id="q_ns" placeholder="5"></label>
+    </div>
+    <p class="note">நவம்பர் 2026 பில்லில் இருந்து எடுத்த மதிப்புகள் முன்பே நிரப்பப்பட்டுள்ளன (Peak = C1+C2, Normal = C4, Night = C5, C3 = 0). விகிதம் மாறினால் இங்கே மாற்றவும்.</p></div>
+  <div class="row"><button class="btn" id="psave">சேமி</button><span class="msg" id="pmsg"></span></div>
+</section>
+
+<section id="entry">
+  <div class="row">
+    <label style="max-width:190px">தேதி<input type="date" id="edate" min="2026-01-01" max="2026-12-31"></label>
+    <button class="btn sec" id="prevd">◀ முந்தைய நாள்</button>
+    <button class="btn sec" id="nextd">அடுத்த நாள் ▶</button>
+  </div>
+  <div id="mdbig" role="alert" hidden></div>
+  <div class="card">
+    <h2>முதன்மை மீட்டர் <span class="badge">Final Reading</span></h2>
+    <div class="grid">
+      <label>C மொத்த kWh Final<input type="number" step="any" inputmode="decimal" id="f_c"></label>
+      <label>kVAh Final (H)<input type="number" step="any" inputmode="decimal" id="f_h"></label>
+      <label>MD (M)<input type="number" step="any" inputmode="decimal" id="f_m"></label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>துணை மீட்டர்கள் <span class="badge">Final Reading C1–C5</span></h2>
+    <div class="grid">
+      <label>C1 Peak (T)<input type="number" step="any" inputmode="decimal" id="f_s0"></label>
+      <label>C2 Peak (U)<input type="number" step="any" inputmode="decimal" id="f_s1"></label>
+      <label>C3 – எப்போதும் 0 (V)<input type="number" step="any" inputmode="decimal" id="f_s2"></label>
+      <label>C4 Normal (W)<input type="number" step="any" inputmode="decimal" id="f_s3"></label>
+      <label>C5 Night (X)<input type="number" step="any" inputmode="decimal" id="f_s4"></label>
+    </div>
+  </div>
+  <details class="card" id="xd"><summary>கூடுதல் வரிசை – மீட்டர் மாற்றம் / இடையில் கூடுதல் ரீடிங் <span class="badge">தேதி இல்லாத வரிசை</span></summary>
+    <p class="note">இந்த நாளின் வரிசைக்கு முன் ஒரு கூடுதல் வரிசை சேர்க்கும். "தொடக்கம்" காலியாக இருந்தால் முந்தைய நாளின் Final தானாக வரும்.</p>
+    <div class="grid" id="xg"></div>
+  </details>
+  <div class="row"><button class="btn" id="save">சேமி</button><button class="btn sec" id="del">இந்த நாளை அழி</button><span class="msg" id="emsg"></span></div>
+  <div class="card"><h2>தானியங்கு கணக்கு <span class="badge">பச்சை</span></h2><div class="grid" id="prev"></div></div>
+</section>
+
+<section id="month" hidden>
+  <div class="row"><label style="max-width:200px">மாதம்<select id="msel"></select></label></div>
+  <div class="tw"><table id="mt"></table></div>
+  <p class="note">வெள்ளை கட்டத்தில் தட்டச்சு செய்து வெளியே தட்டினால் தானாகச் சேமிக்கப்படும்.</p>
+</section>
+
+<section id="sum" hidden>
+  <h2 style="font-size:1rem">மாதவாரி யூனிட்கள் (reading difference × Multiplier)</h2>
+  <div class="tw"><table class="sum" id="st1"></table></div>
+  <h2 style="font-size:1rem;margin-top:22px">துணை மீட்டர் ரீடிங்: மாத தொடக்கம் → முடிவு</h2>
+  <div class="tw"><table class="sum" id="st2"></table></div>
+  <p class="note">முழு நாட்களும் உள்ளிடப்பட்ட நாட்கள் மட்டுமே கணக்கில் சேரும்.</p>
+</section>
+
+<section id="bill" hidden>
+  <div class="row"><label style="max-width:200px">மாதம்<select id="bsel"></select></label><span class="msg" id="bpart"></span></div>
+  <div class="card"><h2>இந்த மாத உள்ளீடுகள் <span class="badge">வெள்ளை</span></h2>
+    <p class="note" style="margin:0 0 8px">Solar units (ஒவ்வொரு Slot-க்கும்) – மாதத்துக்கு ஒருமுறை உள்ளிடவும். காலியாக விட்டால் 0.</p>
+    <div class="grid">
+      <label>Solar C1<input type="number" step="any" inputmode="decimal" id="b_s0"></label>
+      <label>Solar C2<input type="number" step="any" inputmode="decimal" id="b_s1"></label>
+      <label>Solar C3<input type="number" step="any" inputmode="decimal" id="b_s2"></label>
+      <label>Solar C4<input type="number" step="any" inputmode="decimal" id="b_s3"></label>
+      <label>Solar C5<input type="number" step="any" inputmode="decimal" id="b_s4"></label>
+    </div>
+    <h2 style="margin-top:16px">OA Adjustment Charges ₹ <span class="badge">பில் கடைசிப் பக்கம் – மொத்த வரிசை</span></h2>
+    <p class="note" style="margin:0 0 8px">பில்லின் "Abstract for OA Adjustment Charges" பக்கத்தில் உள்ள ஒவ்வொரு கட்டணத்தின் "Total" தொகையை உள்ளிடவும். 0 என்றால் காலியாக விடவும்.</p>
+    <div class="grid w">
+      <label>C001 AMR Meter Reading Charges<input type="number" step="any" inputmode="decimal" id="b_oa0"></label>
+      <label>C002 O&M Charges<input type="number" step="any" inputmode="decimal" id="b_oa1"></label>
+      <label>C003 Transmission Charges<input type="number" step="any" inputmode="decimal" id="b_oa2"></label>
+      <label>C004 System Operation Charges<input type="number" step="any" inputmode="decimal" id="b_oa3"></label>
+      <label>C005 RKVAh Penalty<input type="number" step="any" inputmode="decimal" id="b_oa4"></label>
+      <label>C006 Import Energy Charges<input type="number" step="any" inputmode="decimal" id="b_oa5"></label>
+      <label>C007 Scheduling Charges<input type="number" step="any" inputmode="decimal" id="b_oa6"></label>
+      <label>C008 Other Charges<input type="number" step="any" inputmode="decimal" id="b_oa7"></label>
+      <label>C010 DSM Charges<input type="number" step="any" inputmode="decimal" id="b_oa8"></label>
+      <label>WHLC Wheeling Charges<input type="number" step="any" inputmode="decimal" id="b_oa9"></label>
+    </div>
+    <p class="note">மொத்த OA கட்டணம்: ₹ <b id="b_oat">0.00</b></p>
+    <h2 style="margin-top:16px">EB பில் மதிப்புகள் (4 தசமம்) <span class="badge">விருப்பம்</span></h2>
+    <p class="note" style="margin:0 0 8px">பில்லின் Working Sheet-இல் "Consumption Summed" வரிசையில் உள்ள Slot யூனிட்களையும், பதிவான MD-யையும் உள்ளிட்டால், ஆப் ஷீட் மதிப்புக்குப் பதிலாக இவற்றை எடுத்து EB பில்லுடன் சரியாகப் பொருந்தும்.</p>
+    <div class="grid">
+      <label>EB Gross C1<input type="number" step="any" inputmode="decimal" id="b_g0"></label>
+      <label>EB Gross C2<input type="number" step="any" inputmode="decimal" id="b_g1"></label>
+      <label>EB Gross C3<input type="number" step="any" inputmode="decimal" id="b_g2"></label>
+      <label>EB Gross C4<input type="number" step="any" inputmode="decimal" id="b_g3"></label>
+      <label>EB Gross C5<input type="number" step="any" inputmode="decimal" id="b_g4"></label>
+      <label>EB பதிவான MD (kVA)<input type="number" step="any" inputmode="decimal" id="b_md"></label>
+    </div>
+    <div class="grid w" style="margin-top:10px">
+      <label>EB பில்லில் வந்த Net Amount ₹ (ஒப்பிட)<input type="number" step="any" inputmode="decimal" id="b_act"></label>
+    </div>
+    <div class="row"><button class="btn" id="bsave">சேமி</button><span class="msg" id="bmsg"></span></div>
+  </div>
+  <div class="card"><h2>Slot வாரி யூனிட்கள் <span class="badge">பச்சை</span></h2><div class="tw"><table class="sum" id="bslot"></table></div></div>
+  <div id="bbig"></div>
+  <div class="tw"><table class="sum" id="bt"></table></div>
+  <p class="note" id="bnote"></p>
+</section>
+<section id="set" hidden>
+  <div class="card"><h2>Google Drive <span class="badge">தரவு சேமிப்பு</span></h2>
+    <p class="note" style="margin:0 0 8px">உங்கள் மெயில் ஐடியின் Google Drive-ல் <b>eb_data.json</b> என்ற ஒரு கோப்பாக எல்லா தரவும் சேமிக்கப்படும். புது கணக்கு/Client ID எதுவும் தேவையில்லை.<br>• முதல் முறை: "புதிய Drive கோப்பு" → திறக்கும் திரையில் மேலே ☰ → Drive → My Drive → "Save" அழுத்தவும்.<br>• புது போனில்: "ஏற்கனவே உள்ள கோப்பு" → Drive-ல் eb_data.json-ஐ தேர்ந்தெடுக்கவும்.</p>
+    <div class="row"><button class="btn" id="dr_new">புதிய Drive கோப்பு</button><button class="btn sec" id="dr_old">ஏற்கனவே உள்ள கோப்பு</button><button class="btn sec" id="dr_sync">இப்போது ஒத்திசை</button><button class="btn sec" id="dr_off">துண்டி</button></div>
+    <p class="msg" id="dr_msg"></p>
+  </div>
+  <div class="card"><h2>படம் தானாக படிக்க (Gemini) <span class="badge">விருப்பம் – காலியாக விடலாம்</span></h2>
+    <div class="grid w">
+      <label>Gemini API Key<input type="text" id="ge_key" autocomplete="off"></label>
+      <label>Model<input type="text" id="ge_model" placeholder="gemini-2.5-flash"></label>
+    </div>
+    <p class="note"><label style="flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="ge_auto"> எல்லாம் சரியாக இருந்தால் தானாகவே சேர் (இல்லையெனில் சரிபார்த்து "சேர்" அழுத்தவும்)</label></p>
+  </div>
+  <div class="card"><h2>WhatsApp படம் <span class="badge">Share முறை</span></h2>
+    <p class="note" style="margin:0 0 8px">WhatsApp "EB Reading" குழுவில் படத்தை தொட்டு Share (பகிர்) → <b>EB Reading</b> ஆப்பைத் தேர்ந்தெடுக்கவும். ஆப் திறந்து படத்தைக் காட்டும்.</p>
+    <div class="row"><button class="btn" id="wa_check">புதிய படங்களை சோதி</button><button class="btn sec" id="wa_rep">கடைசி ரிப
